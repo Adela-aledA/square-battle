@@ -12,12 +12,12 @@ metadata:
     app.kubernetes.io/part-of: square-battle
 
 spec:
-  # LoadBalancer by na tomto clusteru visel v Pending (nody nemaji External-IP),
-  # vystup do siti resi Ingress.
+  # LoadBalancer by na tomhle clusteru visel v Pending (nody nemají External-IP),
+  # výstup do sítě řeší Ingress.
   type: ClusterIP
 
-  # Hra drzi stav v pameti jednoho podu a klient nejdriv pouziva HTTP polling,
-  # nez povysi na WebSocket. Bez affinity by se hry rozesely mezi repliky.
+  # Hra drží stav v paměti jednoho podu a klient nejdřív používá HTTP polling,
+  # než povýší na WebSocket. Bez affinity by se hry rozšily mezi repliky.
   sessionAffinity: ClientIP
 
   sessionAffinityConfig:

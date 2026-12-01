@@ -12,13 +12,13 @@ metadata:
     app.kubernetes.io/part-of: square-battle
 
 spec:
-  # Stav her je jen v pameti jednoho procesu (slovnik rooms v app.py),
-  # proto musi zstat jedna replice. Vice repliku bez Redis message queue
+  # Stav her je jen v paměti jednoho procesu (slovník rooms v app.py),
+  # proto musí zůstat jedna replika. Víc replik bez Redis message queue
   # a sticky sessions hru rozpadne.
   replicas: 1
 
   # Rekreace, ne RollingUpdate: dva pody najednou by si konkurovaly
-  # a hry by se ztratily. Vznikne jen kratka odstavka.
+  # a hry by se ztratily. Vznikne jen krátká odstávka.
   strategy:
     type: Recreate
 
@@ -33,7 +33,7 @@ spec:
         app.kubernetes.io/name: square-battle
 
     spec:
-      # Hry behaji na casovanych ulohach, kratka pauza na dozveni staci.
+      # Hry běží na časovaných úlohách, krátká pauza na dozvání stačí.
       terminationGracePeriodSeconds: 25
 
       securityContext:

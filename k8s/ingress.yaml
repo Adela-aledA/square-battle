@@ -12,8 +12,12 @@ metadata:
     app.kubernetes.io/part-of: square-battle
 
   annotations:
-    # Partii drzi naziv socket.io heartbeat (25 s), kvuli WebSocketu
-    # ale musi timeout sedat vysoko nad defaultnich 60 s.
+    # Platforma tohle vkládá sama mutujícím webhookem, držíme to v manifestu
+    # ať je vidět, odkud cert jde: ClusterIssuer letsencrypt-prod, HTTP-01.
+    kubernetes.io/tls-acme: "true"
+
+    # Partii drží název socket.io heartbeat (25 s), kvůli WebSocketu
+    # ale timeout musí sedět vysoko nad defaultních 60 s.
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
 
@@ -23,7 +27,9 @@ spec:
   tls:
     - hosts:
         - square-battle.kube.sspu-opava.cz
-      secretName: square-battle-tls
+      # Jméno secretu diktuje cert-manager, musí sedět s Certificate,
+      # který pro tenhle host vytvořil.
+      secretName: square-battle.kube.sspu-opava.cz-tls
 
   rules:
     - host: square-battle.kube.sspu-opava.cz
