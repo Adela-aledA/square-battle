@@ -33,6 +33,12 @@ spec:
         app.kubernetes.io/name: square-battle
 
     spec:
+      # GHCR balíček zatím je private (vznikl dřív, než se image propojil
+      # s repozitářem), token tedy musím podat ručně. Až půjde přepnout na
+      # public, celý tenhle blok můžu smazat.
+      imagePullSecrets:
+        - name: ghcr-pull
+
       # Hry běží na časovaných úlohách, krátká pauza na dozvání stačí.
       terminationGracePeriodSeconds: 25
 

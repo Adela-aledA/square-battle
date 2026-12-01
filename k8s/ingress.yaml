@@ -16,10 +16,17 @@ metadata:
     # ať je vidět, odkud cert jde: ClusterIssuer letsencrypt-prod, HTTP-01.
     kubernetes.io/tls-acme: "true"
 
-    # Partii drží název socket.io heartbeat (25 s), kvůli WebSocketu
-    # ale timeout musí sedět vysoko nad defaultních 60 s.
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    # Controller v clusteru je F5 NGINX Ingress (skupiny k8s.nginx.org,
+    # appprotect.f5.com) a ten WebSocket u Ingressu defaultně nepropustí.
+    # Musí se uvést jméno služby a navíc proxy_http_version 1.1, bez toho
+    # aplikace vrátí „Invalid websocket upgrade“ a hra spadne na polling.
+    nginx.org/websocket-services: "square-battle"
+    nginx.org/proxy-http-version: "1.1"
+
+    # Výchozích 60 s by mohlo spojení při delší přestávce ustřihnout.
+    # Heartbeat socket.io chodí každých 25 s, takže 10 minut je s rezervou.
+    nginx.org/proxy-read-timeout: "600s"
+    nginx.org/proxy-send-timeout: "600s"
 
 spec:
   ingressClassName: nginx
