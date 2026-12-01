@@ -35,7 +35,8 @@ jobs:
         with:
           context: .
           push: true
+          # GHCR vyžaduje image jméno celé small, ale repository_owner small není.
           tags: |
-            ghcr.io/${{ github.repository_owner }}/square-battle:latest
-            ghcr.io/${{ github.repository_owner }}/square-battle:${{ github.sha }}
+            ghcr.io/${{ toLower(github.repository_owner) }}/square-battle:latest
+            ghcr.io/${{ toLower(github.repository_owner) }}/square-battle:${{ github.sha }}
 

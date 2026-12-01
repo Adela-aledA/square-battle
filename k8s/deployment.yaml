@@ -4,9 +4,23 @@ kind: Deployment
 
 metadata:
   name: square-battle
+  namespace: square-game
+
+  labels:
+    app: square-battle
+    app.kubernetes.io/name: square-battle
+    app.kubernetes.io/part-of: square-battle
 
 spec:
+  # Stav her je jen v pameti jednoho procesu (slovnik rooms v app.py),
+  # proto musi zstat jedna replice. Vice repliku bez Redis message queue
+  # a sticky sessions hru rozpadne.
   replicas: 1
+
+  # Rekreace, ne RollingUpdate: dva pody najednou by si konkurovaly
+  # a hry by se ztratily. Vznikne jen kratka odstavka.
+  strategy:
+    type: Recreate
 
   selector:
     matchLabels:
@@ -16,12 +30,21 @@ spec:
     metadata:
       labels:
         app: square-battle
+        app.kubernetes.io/name: square-battle
 
     spec:
+      # Hry behaji na casovanych ulohach, kratka pauza na dozveni staci.
+      terminationGracePeriodSeconds: 25
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+
       containers:
         - name: square-battle
 
-          image: ghcr.io/TVUJ_GITHUB_USERNAME/square-battle:latest
+          image: ghcr.io/adela-aleda/square-battle:latest
 
           imagePullPolicy: Always
 
@@ -38,3 +61,19 @@ spec:
               memory: "512Mi"
               cpu: "500m"
 
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+
+          securityContext:
+            allowPrivilegeEscalation: false

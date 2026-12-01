@@ -1,0 +1,40 @@
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+
+metadata:
+  name: square-battle
+  namespace: square-game
+
+  labels:
+    app: square-battle
+    app.kubernetes.io/name: square-battle
+    app.kubernetes.io/part-of: square-battle
+
+  annotations:
+    # Partii drzi naziv socket.io heartbeat (25 s), kvuli WebSocketu
+    # ale musi timeout sedat vysoko nad defaultnich 60 s.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+
+spec:
+  ingressClassName: nginx
+
+  tls:
+    - hosts:
+        - square-battle.kube.sspu-opava.cz
+      secretName: square-battle-tls
+
+  rules:
+    - host: square-battle.kube.sspu-opava.cz
+
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+
+            backend:
+              service:
+                name: square-battle
+                port:
+                  name: http

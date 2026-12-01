@@ -4,9 +4,25 @@ kind: Service
 
 metadata:
   name: square-battle
+  namespace: square-game
+
+  labels:
+    app: square-battle
+    app.kubernetes.io/name: square-battle
+    app.kubernetes.io/part-of: square-battle
 
 spec:
-  type: LoadBalancer
+  # LoadBalancer by na tomto clusteru visel v Pending (nody nemaji External-IP),
+  # vystup do siti resi Ingress.
+  type: ClusterIP
+
+  # Hra drzi stav v pameti jednoho podu a klient nejdriv pouziva HTTP polling,
+  # nez povysi na WebSocket. Bez affinity by se hry rozesely mezi repliky.
+  sessionAffinity: ClientIP
+
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 86400
 
   selector:
     app: square-battle
@@ -14,6 +30,5 @@ spec:
   ports:
     - name: http
       port: 80
-      targetPort: 5001
+      targetPort: http
       protocol: TCP
-

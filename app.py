@@ -63,6 +63,11 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/health")
+def health():
+    return {"status": "ok", "rooms": len(rooms)}
+
+
 @socketio.on("create_room")
 def create_room(data):
     name = data.get("name", "").strip()
@@ -392,6 +397,10 @@ if __name__ == "__main__":
         app,
         host="0.0.0.0",
         port=5001,
-        debug=False
+        debug=False,
+        # Bez tohoto příznaku Flask-SocketIO od verze 5.7 odmítne startovat
+        # a container by spadl do CrashLoopBackOff. Werkzeug navíc se
+        # simple-websocket umí WebSocket, což waitress nebo gunicorn neumí.
+        allow_unsafe_werkzeug=True
     )
 
