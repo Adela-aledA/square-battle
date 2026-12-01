@@ -1,0 +1,602 @@
+
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Square Battle</title>
+
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: #101522;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    padding: 25px 15px;
+}
+
+h1 {
+    font-size: 38px;
+    color: #58a6ff;
+    margin-bottom: 10px;
+}
+
+h2 {
+    margin-top: 20px;
+}
+
+.panel {
+    max-width: 650px;
+    margin: 25px auto;
+    padding: 25px;
+    background: #1b2537;
+    border-radius: 18px;
+    box-shadow: 0 10px 40px #0005;
+}
+
+input {
+    display: block;
+    width: 100%;
+    max-width: 300px;
+    margin: 12px auto;
+    padding: 14px;
+    border-radius: 9px;
+    border: 1px solid #35445f;
+    background: #101522;
+    color: white;
+    font-size: 16px;
+}
+
+button {
+    border: none;
+    padding: 13px 25px;
+    margin: 8px;
+    border-radius: 9px;
+    background: #3985ff;
+    color: white;
+    font-weight: bold;
+    font-size: 15px;
+    cursor: pointer;
+    transition: .2s;
+}
+
+button:hover {
+    background: #2464d0;
+    transform: translateY(-2px);
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+#room {
+    color: #58a6ff;
+    font-size: 23px;
+    letter-spacing: 3px;
+}
+
+#players {
+    line-height: 2;
+    margin: 15px;
+}
+
+#game {
+    display: none;
+}
+
+#grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 65px));
+    gap: 8px;
+    justify-content: center;
+    margin: 25px auto;
+}
+
+.cell {
+    width: 100%;
+    aspect-ratio: 1;
+    background: #34425b;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: .15s;
+    border: 2px solid transparent;
+}
+
+.cell:hover {
+    background: #465a79;
+}
+
+.cell.selected {
+    background: #3985ff;
+    border-color: #8bbaff;
+    transform: scale(.94);
+}
+
+.cell:disabled {
+    cursor: not-allowed;
+}
+
+#pattern {
+    display: grid;
+    grid-template-columns: repeat(5, 23px);
+    gap: 4px;
+    justify-content: center;
+    margin: 20px auto;
+}
+
+.pattern-cell {
+    width: 23px;
+    height: 23px;
+    border-radius: 4px;
+    background: #34425b;
+}
+
+.pattern-cell.active {
+    background: #35dc91;
+    box-shadow: 0 0 10px #35dc9180;
+}
+
+#timer {
+    font-size: 30px;
+    color: #35dc91;
+    font-weight: bold;
+}
+
+#message {
+    min-height: 25px;
+    color: #ffcc66;
+}
+
+#results {
+    display: none;
+}
+
+.result {
+    padding: 13px;
+    margin: 8px;
+    background: #29374e;
+    border-radius: 9px;
+}
+
+#submit {
+    min-width: 180px;
+}
+
+@media(max-width: 420px) {
+    #grid {
+        grid-template-columns: repeat(5, minmax(0, 53px));
+        gap: 6px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<h1>⚡ SQUARE BATTLE</h1>
+<p>Buď nejrychlejší a získej nejvíce bodů!</p>
+
+<div class="panel" id="menu">
+
+    <h2>Vstup do hry</h2>
+
+    <input id="name" placeholder="Tvoje jméno" maxlength="20">
+
+    <button onclick="createRoom()">
+        Vytvořit místnost
+    </button>
+
+    <hr style="border-color:#35445f;margin:25px">
+
+    <input id="code" placeholder="Kód místnosti" maxlength="5">
+
+    <button onclick="joinRoom()">
+        Připojit se
+    </button>
+
+</div>
+
+<div class="panel">
+
+    <h2 id="room"></h2>
+
+    <div id="players"></div>
+
+    <button id="start" onclick="startGame()" style="display:none">
+        🚀 SPUSTIT HRU
+    </button>
+
+</div>
+
+<div class="panel" id="game">
+
+    <h2 id="round">Kolo 1</h2>
+
+    <div id="timer">20</div>
+
+    <p>Zapamatuj si vzor a označ stejné čtverečky.</p>
+
+    <div id="pattern"></div>
+
+    <h3>Tvá tabulka</h3>
+
+    <div id="grid"></div>
+
+    <button id="submit" onclick="submitPattern()">
+        HOTOVO
+    </button>
+
+    <p id="message"></p>
+
+</div>
+
+<div class="panel" id="results">
+
+    <h1>🏆 KONEC HRY</h1>
+
+    <h2>Výsledné pořadí</h2>
+
+    <div id="ranking"></div>
+
+    <button onclick="location.reload()">
+        Hrát znovu
+    </button>
+
+</div>
+
+<script>
+
+const socket = io();
+
+let roomCode = "";
+let selected = new Set();
+let pattern = [];
+let gridSize = 5;
+let submitted = false;
+let timerInterval = null;
+let timeLeft = 20;
+
+
+// Vytvoření místnosti
+
+function createRoom() {
+    const name = document.getElementById("name").value.trim();
+
+    if (!name) {
+        alert("Zadej jméno!");
+        return;
+    }
+
+    socket.emit("create_room", { name });
+}
+
+
+// Připojení do místnosti
+
+function joinRoom() {
+    const name = document.getElementById("name").value.trim();
+    const code = document.getElementById("code").value.trim();
+
+    if (!name || !code) {
+        alert("Vyplň jméno a kód!");
+        return;
+    }
+
+    socket.emit("join_room", {
+        name,
+        code
+    });
+}
+
+
+// Vytvoření místnosti – odpověď
+
+socket.on("room_created", data => {
+    roomCode = data.code;
+
+    document.getElementById("room").innerText =
+        "MÍSTNOST: " + roomCode;
+
+    document.getElementById("start").style.display = "inline-block";
+    document.getElementById("menu").style.display = "none";
+
+    updatePlayers(data.players);
+});
+
+
+// Připojení – odpověď
+
+socket.on("room_joined", data => {
+    roomCode = data.code;
+
+    document.getElementById("room").innerText =
+        "MÍSTNOST: " + roomCode;
+
+    document.getElementById("menu").style.display = "none";
+
+    updatePlayers(data.players);
+});
+
+
+// Aktualizace hráčů
+
+socket.on("players_update", players => {
+    updatePlayers(players);
+});
+
+
+function updatePlayers(players) {
+    const container = document.getElementById("players");
+
+    container.innerHTML = "<h3>Hráči</h3>";
+
+    players.forEach(player => {
+        const div = document.createElement("div");
+
+        div.innerText =
+            player.name + " – " +
+            player.score + " bodů" +
+            (player.finished ? " ✓" : "");
+
+        container.appendChild(div);
+    });
+}
+
+
+// Start hry
+
+function startGame() {
+    socket.emit("start_game", {
+        code: roomCode
+    });
+}
+
+
+// Nové kolo
+
+socket.on("new_round", data => {
+
+    document.getElementById("game").style.display = "block";
+    document.getElementById("results").style.display = "none";
+
+    pattern = data.pattern;
+    gridSize = data.grid_size;
+
+    selected.clear();
+    submitted = false;
+
+    timeLeft = data.time_limit;
+
+    document.getElementById("round").innerText =
+        "KOLO " + data.round + " / " + data.total_rounds;
+
+    document.getElementById("message").innerText = "";
+
+    document.getElementById("submit").disabled = false;
+
+    drawPattern();
+    drawGrid();
+
+    startTimer();
+});
+
+
+// Zobrazení vzoru
+
+function drawPattern() {
+
+    const container = document.getElementById("pattern");
+
+    container.innerHTML = "";
+
+    for (let i = 0; i < gridSize * gridSize; i++) {
+
+        const cell = document.createElement("div");
+
+        cell.className = "pattern-cell";
+
+        if (pattern.includes(i)) {
+            cell.classList.add("active");
+        }
+
+        container.appendChild(cell);
+    }
+}
+
+
+// Vykreslení tabulky
+
+function drawGrid() {
+
+    const container = document.getElementById("grid");
+
+    container.innerHTML = "";
+
+    for (let i = 0; i < gridSize * gridSize; i++) {
+
+        const cell = document.createElement("button");
+
+        cell.className = "cell";
+        cell.type = "button";
+        cell.setAttribute("aria-label", "Čtvereček " + (i + 1));
+
+        cell.onclick = () => {
+
+            if (submitted) return;
+
+            if (selected.has(i)) {
+                selected.delete(i);
+                cell.classList.remove("selected");
+            } else {
+                selected.add(i);
+                cell.classList.add("selected");
+            }
+        };
+
+        container.appendChild(cell);
+    }
+}
+
+
+// Časovač
+
+function startTimer() {
+
+    clearInterval(timerInterval);
+
+    document.getElementById("timer").innerText = timeLeft;
+
+    timerInterval = setInterval(() => {
+
+        timeLeft--;
+
+        document.getElementById("timer").innerText =
+            Math.max(0, timeLeft);
+
+        if (timeLeft <= 0) {
+
+            clearInterval(timerInterval);
+
+            if (!submitted) {
+                submitted = true;
+
+                document.getElementById("message").innerText =
+                    "⏰ Čas vypršel!";
+
+                document.getElementById("submit").disabled = true;
+                disableGrid();
+            }
+        }
+
+    }, 1000);
+}
+
+
+// Odeslání odpovědi
+
+function submitPattern() {
+
+    if (submitted) return;
+
+    submitted = true;
+
+    socket.emit("submit_pattern", {
+        code: roomCode,
+        selected: Array.from(selected)
+    });
+
+    document.getElementById("submit").disabled = true;
+
+    disableGrid();
+}
+
+
+function disableGrid() {
+    document.querySelectorAll(".cell").forEach(cell => {
+        cell.disabled = true;
+    });
+}
+
+
+// Špatná odpověď
+
+socket.on("wrong_answer", () => {
+
+    submitted = false;
+
+    document.getElementById("message").innerText =
+        "❌ Špatně! Zkus to znovu.";
+
+    document.getElementById("submit").disabled = false;
+
+    document.querySelectorAll(".cell").forEach(cell => {
+        cell.disabled = false;
+    });
+});
+
+
+// Hráč dokončil kolo
+
+socket.on("player_finished", data => {
+
+    document.getElementById("message").innerText =
+        "⚡ " + data.name + " získal/a " +
+        data.points + " bodů!";
+
+    updatePlayers(data.players);
+});
+
+
+// Konec kola
+
+socket.on("round_finished", data => {
+
+    clearInterval(timerInterval);
+
+    document.getElementById("message").innerText =
+        "✓ Kolo dokončeno! Další kolo za " +
+        data.next_round_in + " sekundy.";
+});
+
+
+// Konec hry
+
+socket.on("game_finished", data => {
+
+    clearInterval(timerInterval);
+
+    document.getElementById("game").style.display = "none";
+    document.getElementById("results").style.display = "block";
+
+    const ranking = document.getElementById("ranking");
+
+    ranking.innerHTML = "";
+
+    data.players.forEach((player, index) => {
+
+        const div = document.createElement("div");
+
+        div.className = "result";
+
+        const medal = ["🥇", "🥈", "🥉", "🏅"][index] || "";
+
+        div.innerText =
+            medal + " " + (index + 1) + ". " +
+            player.name + " – " + player.score + " bodů";
+
+        ranking.appendChild(div);
+    });
+});
+
+
+// Chybové zprávy
+
+socket.on("error_message", message => {
+    alert(message);
+});
+
+
+// Odpojení serveru
+
+socket.on("disconnect", () => {
+    clearInterval(timerInterval);
+
+    document.getElementById("message").innerText =
+        "⚠️ Spojení se serverem bylo přerušeno.";
+});
+
+</script>
+
+</body>
+</html>
+
